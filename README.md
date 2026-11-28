@@ -4,6 +4,16 @@ To-Do + Focus Timer + Expense Tracker — an Electron desktop app for Windows 10
 
 Tasks, projects, a kanban board, Pomodoro-style focus sessions, and a local expense dashboard in one dark-themed workspace. Data stays on your machine; no cloud account required.
 
+## Live demo & downloads
+
+| | |
+|---|---|
+| **Live demo** (browser) | [https://midhunkrishnan-131.github.io/taskflow-windows/](https://midhunkrishnan-131.github.io/taskflow-windows/) |
+| **Try the app UI** | [https://midhunkrishnan-131.github.io/taskflow-windows/app/](https://midhunkrishnan-131.github.io/taskflow-windows/app/) |
+| **Windows installer** | [Latest Release](https://github.com/midhunkrishnan-131/taskflow-windows/releases/latest) |
+
+The browser demo runs the same HTML/JS UI with `localStorage` persistence. Desktop-only features (system tray, global shortcut, AppData sync, native toasts) need the Windows build.
+
 ## Features
 
 - **Tasks & projects** — create, organize, prioritize, and track work with subtasks
@@ -77,6 +87,7 @@ taskflow-windows-app/
 ├── run-dev.bat             # Dev launcher for Windows
 ├── build-windows.bat       # One-click Windows build
 ├── assets/                 # App icons (.ico / .png)
+├── docs/                   # GitHub Pages site (landing + browser demo)
 ├── scripts/                # Dev helpers (Electron path fix, theme tools)
 └── src/
     ├── index.html          # App UI (HTML + Tailwind + vanilla JS)
