@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>How We Put Taskflow on Your Computer</title>
+  <style>
+    @page {
+      size: letter;
+      margin: 0.7in 0.75in;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", "Nunito", "Comic Sans MS", sans-serif;
+      color: #1f2937;
+      line-height: 1.45;
+      font-size: 12.5pt;
+      margin: 0;
+      padding: 0;
+      background: #fff;
+    }
+    .header {
+      text-align: center;
+      padding: 18px 16px 14px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #e0f2fe 0%, #f0fdf4 55%, #fef9c3 100%);
+      border: 2px solid #93c5fd;
+      margin-bottom: 22px;
+    }
+    .header .badge {
+      display: inline-block;
+      font-size: 10pt;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #0369a1;
+      background: #fff;
+      border: 1px solid #7dd3fc;
+      border-radius: 999px;
+      padding: 3px 12px;
+      margin-bottom: 8px;
+    }
+    h1 {
+      font-size: 22pt;
+      margin: 0 0 6px;
+      color: #0f172a;
+      line-height: 1.2;
+    }
+    .subtitle {
+      margin: 0;
+      color: #475569;
+      font-size: 11.5pt;
+    }
+    h2 {
+      font-size: 13.5pt;
+      color: #0c4a6e;
+      margin: 0 0 14px;
+      padding-bottom: 4px;
+      border-bottom: 2px solid #bae6fd;
+    }
+    .step {
+      display: flex;
+      gap: 14px;
+      margin-bottom: 14px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      page-break-inside: avoid;
+    }
+    .step:nth-child(odd) { background: #f0f9ff; border-color: #bae6fd; }
+    .step:nth-child(even) { background: #f0fdf4; border-color: #bbf7d0; }
+    .num {
+      flex: 0 0 36px;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: #0284c7;
+      color: #fff;
+      font-weight: 800;
+      font-size: 14pt;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 2px;
+    }
+    .step:nth-child(even) .num { background: #16a34a; }
+    .step-body { flex: 1; min-width: 0; }
+    .step-title {
+      font-size: 13pt;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 0 0 4px;
+    }
+    .step-text {
+      margin: 0;
+      color: #334155;
+      font-size: 11.5pt;
+    }
+    .plain {
+      display: inline-block;
+      margin-top: 4px;
+      font-size: 10.5pt;
+      color: #64748b;
+      background: #fff;
+      border: 1px dashed #cbd5e1;
+      border-radius: 8px;
+      padding: 4px 8px;
+    }
+    code {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 9.5pt;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      padding: 1px 5px;
+      color: #0f172a;
+      word-break: break-all;
+    }
+    .short {
+      margin-top: 18px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: linear-gradient(90deg, #fef3c7, #ffedd5);
+      border: 2px solid #fbbf24;
+      page-break-inside: avoid;
+    }
+    .short h2 {
+      border: none;
+      padding: 0;
+      margin: 0 0 6px;
+      color: #92400e;
+      font-size: 13pt;
+    }
+    .short p {
+      margin: 0;
+      font-size: 12pt;
+      color: #78350f;
+      font-weight: 600;
+    }
+    .footer {
+      margin-top: 16px;
+      text-align: center;
+      font-size: 9.5pt;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="badge">📘 Taskflow Install Guide</div>
+    <h1>How We Put Taskflow on Your Computer</h1>
+    <p class="subtitle">A simple, step-by-step story — written so a 10-year-old can follow along.</p>
+  </div>
+
+  <h2>🛠️ The 7 Steps</h2>
+
+  <div class="step">
+    <div class="num">1</div>
+    <div class="step-body">
+      <p class="step-title">🌐 Start with a website</p>
+      <p class="step-text">
+        Taskflow began as a regular web page made with HTML, CSS, and JavaScript —
+        the same building blocks that make websites look nice and work.
+      </p>
+      <span class="plain">Plain meaning: It was like a website first, not an app yet.</span>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="num">2</div>
+    <div class="step-body">
+      <p class="step-title">📦 Put it in a special box called Electron</p>
+      <p class="step-text">
+        We wrapped the website in <strong>Electron</strong> — a helper that turns
+        a web page into a real Windows program you can open like Paint or Notepad.
+      </p>
+      <span class="plain">Plain meaning: Electron = a box that lets a website live on your computer as an app.</span>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="num">3</div>
+    <div class="step-body">
+      <p class="step-title">🏗️ Build an installer</p>
+      <p class="step-text">
+        We ran a build command (<code>npm run build:win</code> with electron-builder)
+        that created the installer file:
+        <code>Taskflow Setup 1.0.0.exe</code>.
+      </p>
+      <span class="plain">Plain meaning: An installer is like a magic unpacker that puts the app in the right place.</span>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="num">4</div>
+    <div class="step-body">
+      <p class="step-title">▶️ Run the installer</p>
+      <p class="step-text">
+        We ran the installer quietly (silent install). It placed Taskflow here:
+        <code>%LOCALAPPDATA%\Programs\Taskflow\Taskflow.exe</code>
+      </p>
+      <span class="plain">Plain meaning: That’s the real program file Windows opens when you launch Taskflow.</span>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="num">5</div>
+    <div class="step-body">
+      <p class="step-title">🔗 Windows makes shortcuts</p>
+      <p class="step-text">
+        Windows automatically added shortcuts in the <strong>Start Menu</strong>
+        and on the <strong>Desktop</strong>, so you can find Taskflow easily.
+      </p>
+      <span class="plain">Plain meaning: Shortcuts are little doorways that open the real app.</span>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="num">6</div>
+    <div class="step-body">
+      <p class="step-title">📌 Pin Taskflow to the taskbar</p>
+      <p class="step-text">
+        We pinned Taskflow to the Windows taskbar (the bar at the bottom of the screen)
+        so one click opens it anytime.
+      </p>
+      <span class="plain">Plain meaning: Pinning = keeping a favorite button always nearby.</span>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="num">7</div>
+    <div class="step-body">
+      <p class="step-title">💾 Your data is saved separately</p>
+      <p class="step-text">
+        Your homework and tasks live in a separate file:
+        <code>AppData\Roaming\Taskflow\taskflow-data.json</code>.
+        That way, updating the app does <strong>not</strong> erase your work.
+      </p>
+      <span class="plain">Plain meaning: The app and your notes are in two different drawers — safe!</span>
+    </div>
+  </div>
+
+  <div class="short">
+    <h2>⭐ Short version</h2>
+    <p>Website → Electron box → installer → install → shortcuts → pin → data stays safe in AppData.</p>
+  </div>
+
+  <p class="footer">Taskflow · Windows install story · Made for easy reading</p>
+</body>
+</html>

@@ -1,0 +1,1961 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Taskflow — Advanced To-Do & Focus Workspace</title>
+  <script src="vendor/tailwind.3.4.17.js"></script>
+  <script src="vendor/lucide.min.js"></script>
+  <script src="vendor/confetti.browser.min.js"></script>
+  <script src="vendor/chart.umd.js"></script>
+  <script src="expense-dashboard.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Segoe UI', 'Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            tf: {
+              bg: 'var(--tf-bg)',
+              surface: 'var(--tf-surface)',
+              sidebar: 'var(--tf-sidebar)',
+              secondary: 'var(--tf-secondary)',
+              elevated: 'var(--tf-elevated)',
+              hover: 'var(--tf-hover)',
+              input: 'var(--tf-input)',
+              border: 'var(--tf-border)',
+              subtle: 'var(--tf-border-subtle)',
+              text: 'var(--tf-text)',
+              muted: 'var(--tf-muted)',
+              faint: 'var(--tf-faint)',
+              accent: 'var(--tf-accent)',
+              'accent-hover': 'var(--tf-accent-hover)',
+              'accent-soft': 'var(--tf-accent-soft)',
+              success: 'var(--tf-success)',
+              warning: 'var(--tf-warning)',
+              error: 'var(--tf-error)',
+              info: 'var(--tf-info)'
+            }
+          },
+          boxShadow: {
+            tf: 'var(--tf-shadow)',
+            'tf-sm': 'var(--tf-shadow-sm)'
+          },
+          transitionTimingFunction: {
+            tf: 'var(--tf-ease)'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* ===== Taskflow global design tokens (premium black / graphite) ===== */
+    :root, html.dark {
+      --tf-bg: #09090B;
+      --tf-surface: #101014;
+      --tf-sidebar: #0C0C0F;
+      --tf-secondary: #141418;
+      --tf-elevated: #18181D;
+      --tf-hover: #1E1E24;
+      --tf-input: #111115;
+      --tf-border: #27272A;
+      --tf-border-subtle: #202024;
+      --tf-text: #F4F4F5;
+      --tf-muted: #A1A1AA;
+      --tf-faint: #71717A;
+      --tf-accent: #8B5CF6;
+      --tf-accent-hover: #7C3AED;
+      --tf-accent-soft: rgba(139, 92, 246, 0.14);
+      --tf-accent-ring: rgba(139, 92, 246, 0.35);
+      --tf-success: #34D399;
+      --tf-warning: #FBBF24;
+      --tf-error: #F87171;
+      --tf-info: #60A5FA;
+      --tf-radius: 0.75rem;
+      --tf-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+      --tf-shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.28);
+      --tf-ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --tf-overlay: rgba(0, 0, 0, 0.62);
+      color-scheme: dark;
+    }
+
+    /* Polished light fallback (theme toggle) */
+    html:not(.dark) {
+      --tf-bg: #F4F4F5;
+      --tf-surface: #FFFFFF;
+      --tf-sidebar: #FAFAFA;
+      --tf-secondary: #F4F4F5;
+      --tf-elevated: #FFFFFF;
+      --tf-hover: #E4E4E7;
+      --tf-input: #FFFFFF;
+      --tf-border: #E4E4E7;
+      --tf-border-subtle: #EFEFF1;
+      --tf-text: #18181B;
+      --tf-muted: #71717A;
+      --tf-faint: #A1A1AA;
+      --tf-accent: #7C3AED;
+      --tf-accent-hover: #6D28D9;
+      --tf-accent-soft: rgba(124, 58, 237, 0.1);
+      --tf-accent-ring: rgba(124, 58, 237, 0.28);
+      --tf-shadow: 0 18px 48px rgba(24, 24, 27, 0.12);
+      --tf-shadow-sm: 0 4px 14px rgba(24, 24, 27, 0.08);
+      --tf-overlay: rgba(24, 24, 27, 0.45);
+      color-scheme: light;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      font-family: 'Segoe UI', 'Inter', system-ui, sans-serif;
+      background: var(--tf-bg);
+      color: var(--tf-text);
+      transition: background-color 0.2s var(--tf-ease), color 0.2s var(--tf-ease);
+    }
+
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--tf-faint) 55%, transparent); border-radius: 999px; }
+    .kanban-col.drag-over { outline: 2px dashed var(--tf-accent); outline-offset: -4px; }
+    .task-card.dragging { opacity: 0.45; }
+    .task-card:hover { border-color: color-mix(in srgb, var(--tf-accent) 55%, var(--tf-border)); }
+
+    /* Shared control primitives */
+    .tf-input {
+      background: var(--tf-input);
+      border: 1px solid var(--tf-border);
+      color: var(--tf-text);
+      border-radius: 0.55rem;
+      outline: none;
+      transition: border-color 0.15s var(--tf-ease), box-shadow 0.15s var(--tf-ease), background 0.15s var(--tf-ease);
+    }
+    .tf-input:focus {
+      border-color: color-mix(in srgb, var(--tf-accent) 70%, var(--tf-border));
+      box-shadow: 0 0 0 2px var(--tf-accent-ring);
+    }
+    .tf-input:disabled { opacity: 0.45; cursor: not-allowed; }
+    .tf-btn-primary {
+      background: var(--tf-accent);
+      color: #fff;
+      border: 1px solid transparent;
+      border-radius: 0.55rem;
+      font-weight: 600;
+      transition: background 0.15s var(--tf-ease), filter 0.15s var(--tf-ease);
+    }
+    .tf-btn-primary:hover { background: var(--tf-accent-hover); }
+    .tf-btn-secondary {
+      background: var(--tf-elevated);
+      color: var(--tf-text);
+      border: 1px solid var(--tf-border);
+      border-radius: 0.55rem;
+      transition: background 0.15s var(--tf-ease);
+    }
+    .tf-btn-secondary:hover { background: var(--tf-hover); }
+    .tf-icon-btn {
+      color: var(--tf-muted);
+      border-radius: 0.5rem;
+      transition: background 0.15s var(--tf-ease), color 0.15s var(--tf-ease);
+    }
+    .tf-icon-btn:hover { background: var(--tf-hover); color: var(--tf-text); }
+    .tf-nav-active {
+      background: var(--tf-accent-soft);
+      color: #C4B5FD;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tf-accent) 28%, transparent);
+    }
+    html:not(.dark) .tf-nav-active { color: var(--tf-accent); }
+    .tf-nav-idle { color: var(--tf-muted); }
+    .tf-nav-idle:hover { background: var(--tf-hover); color: var(--tf-text); }
+    .tf-card {
+      background: var(--tf-surface);
+      border: 1px solid var(--tf-border);
+      border-radius: 0.9rem;
+    }
+    .tf-modal-panel {
+      background: var(--tf-surface);
+      border: 1px solid var(--tf-border);
+      border-radius: 1rem;
+      box-shadow: var(--tf-shadow);
+      color: var(--tf-text);
+    }
+    .tf-overlay { background: var(--tf-overlay); }
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.75);
+      opacity: 0.7;
+      cursor: pointer;
+    }
+    html:not(.dark) input[type="date"]::-webkit-calendar-picker-indicator { filter: none; opacity: 0.55; }
+    select.tf-input, select.ex-input, select {
+      color-scheme: inherit;
+    }
+
+    /* Expense Tracker — inherits global tokens */
+    #expenses-view {
+      --ex-bg: var(--tf-bg);
+      --ex-sidebar: var(--tf-sidebar);
+      --ex-card: var(--tf-surface);
+      --ex-elevated: var(--tf-elevated);
+      --ex-input: var(--tf-input);
+      --ex-border: var(--tf-border);
+      --ex-text: var(--tf-text);
+      --ex-muted: var(--tf-muted);
+      --ex-faint: var(--tf-faint);
+      --ex-accent: var(--tf-accent);
+      --ex-income: var(--tf-success);
+      --ex-expense: var(--tf-error);
+      --ex-warn: var(--tf-warning);
+      margin: -1rem;
+      padding: 1rem;
+      min-height: calc(100% + 2rem);
+      background:
+        radial-gradient(ellipse 80% 50% at 10% -20%, rgba(139, 92, 246, 0.1), transparent 50%),
+        radial-gradient(ellipse 60% 40% at 90% 0%, rgba(52, 211, 153, 0.05), transparent 45%),
+        var(--ex-bg);
+      color: var(--ex-text);
+    }
+    #expense-dashboard { color: var(--ex-text); }
+    .ex-dash { display: flex; flex-direction: column; gap: 1rem; }
+    .ex-dash-top {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;
+      padding: 0.65rem 0.75rem; border-radius: 0.85rem; background: var(--ex-sidebar); border: 1px solid var(--ex-border);
+    }
+    .ex-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+    .ex-tab {
+      display: inline-flex; align-items: center; gap: 0.4rem; border-radius: 0.55rem; border: 1px solid transparent;
+      background: transparent; color: var(--ex-muted); padding: 0.45rem 0.7rem; font-size: 0.72rem; font-weight: 600; cursor: pointer; transition: 0.15s ease;
+    }
+    .ex-tab i, .ex-tab svg { width: 0.9rem; height: 0.9rem; }
+    .ex-tab:hover { color: var(--ex-text); background: var(--ex-elevated); }
+    .ex-tab.active { color: var(--ex-text); background: var(--ex-elevated); border-color: var(--ex-border); box-shadow: inset 0 0 0 1px rgba(139, 92, 246, 0.25); }
+    .ex-top-actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .ex-currency-label { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.7rem; color: var(--ex-muted); font-weight: 600; }
+    .ex-input {
+      background: var(--ex-input); border: 1px solid var(--ex-border); color: var(--ex-text); border-radius: 0.55rem;
+      padding: 0.45rem 0.65rem; font-size: 0.75rem; outline: none; min-width: 0;
+    }
+    .ex-input:focus { border-color: rgba(139, 92, 246, 0.55); box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.15); }
+    .ex-input:disabled { opacity: 0.45; }
+    .ex-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; border-radius: 0.55rem;
+      border: 1px solid var(--ex-border); background: var(--ex-elevated); color: var(--ex-text);
+      padding: 0.45rem 0.75rem; font-size: 0.72rem; font-weight: 600; cursor: pointer; transition: 0.15s ease;
+    }
+    .ex-btn:hover { background: var(--tf-hover); }
+    .ex-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .ex-btn i, .ex-btn svg, .ex-icon-btn i, .ex-icon-btn svg { width: 0.85rem; height: 0.85rem; }
+    .ex-btn-primary { background: var(--ex-accent); border-color: transparent; color: #fff; }
+    .ex-btn-primary:hover { background: var(--tf-accent-hover); filter: none; }
+    .ex-link { background: none; border: none; color: var(--ex-accent); font-size: 0.72rem; font-weight: 600; cursor: pointer; }
+    .ex-card {
+      background: var(--ex-card); border: 1px solid var(--ex-border); border-radius: 0.9rem; padding: 0.9rem 1rem;
+    }
+    .ex-card-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.75rem; }
+    .ex-card-head h3 { margin: 0; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.01em; }
+    .ex-muted { color: var(--ex-muted); font-size: 0.7rem; }
+    .ex-faint { color: var(--ex-faint); }
+    .ex-income { color: var(--ex-income) !important; }
+    .ex-expense { color: var(--ex-expense) !important; }
+    .ex-warn { color: var(--ex-warn) !important; }
+    .ex-accent { color: var(--ex-accent) !important; }
+    .ex-grid-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+    .ex-grid-stats-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @media (min-width: 900px) {
+      .ex-grid-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .ex-grid-stats-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    .ex-stat-card {
+      background: linear-gradient(180deg, var(--ex-elevated), var(--ex-card));
+      border: 1px solid var(--ex-border); border-radius: 0.9rem; padding: 0.85rem 0.95rem;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .ex-stat-card:hover { border-color: color-mix(in srgb, var(--ex-border) 40%, #52525B); transform: translateY(-1px); }
+    .ex-stat-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem; }
+    .ex-stat-label { font-size: 0.68rem; font-weight: 600; color: var(--ex-muted); }
+    .ex-stat-icon {
+      display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem;
+      border-radius: 0.45rem; background: rgba(139, 92, 246, 0.12); color: var(--ex-accent);
+    }
+    .ex-stat-icon i, .ex-stat-icon svg { width: 0.85rem; height: 0.85rem; }
+    .ex-stat-value { margin: 0; font-size: 1.15rem; font-weight: 750; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .ex-stat-sub { margin: 0.25rem 0 0; font-size: 0.65rem; color: var(--ex-faint); }
+    .ex-grid-charts { display: grid; grid-template-columns: 1fr; gap: 0.75rem; margin-top: 0.75rem; }
+    @media (min-width: 960px) {
+      .ex-grid-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .ex-grid-charts .ex-card:first-child { grid-column: 1 / -1; }
+    }
+    .ex-chart-wrap { position: relative; height: 220px; }
+    .ex-chart-donut { height: 240px; }
+    .ex-toolbar { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.75rem; }
+    .ex-filters { display: flex; flex-wrap: wrap; gap: 0.4rem; flex: 1; }
+    .ex-table-wrap { overflow-x: auto; border-radius: 0.75rem; border: 1px solid var(--ex-border); }
+    .ex-table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
+    .ex-table th {
+      text-align: left; padding: 0.65rem 0.75rem; background: var(--ex-sidebar); color: var(--ex-muted);
+      font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 700; border-bottom: 1px solid var(--ex-border); white-space: nowrap;
+    }
+    .ex-table td { padding: 0.7rem 0.75rem; border-bottom: 1px solid var(--ex-border); vertical-align: top; color: var(--ex-text); }
+    .ex-table tbody tr:hover td { background: rgba(255,255,255,0.02); }
+    .ex-td-title { font-weight: 600; }
+    .ex-td-sub { color: var(--ex-faint); font-size: 0.68rem; margin-top: 0.15rem; }
+    .ex-tags { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.3rem; }
+    .ex-tags span { font-size: 0.6rem; padding: 0.1rem 0.35rem; border-radius: 999px; background: var(--ex-elevated); color: var(--ex-muted); border: 1px solid var(--ex-border); }
+    .ex-pill {
+      display: inline-flex; align-items: center; border-radius: 999px; padding: 0.15rem 0.5rem; font-size: 0.65rem; font-weight: 600;
+      background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c);
+    }
+    .ex-type-badge { text-transform: capitalize; font-size: 0.65rem; font-weight: 700; padding: 0.15rem 0.45rem; border-radius: 0.35rem; }
+    .ex-type-badge.income { background: rgba(52,211,153,0.12); color: var(--ex-income); }
+    .ex-type-badge.expense { background: rgba(248,113,113,0.12); color: var(--ex-expense); }
+    .ex-actions { display: inline-flex; gap: 0.25rem; }
+    .ex-icon-btn {
+      display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem;
+      border-radius: 0.45rem; border: 1px solid transparent; background: transparent; color: var(--ex-muted); cursor: pointer;
+    }
+    .ex-icon-btn:hover { background: var(--ex-elevated); color: var(--ex-text); border-color: var(--ex-border); }
+    .ex-icon-btn.danger:hover { color: var(--ex-expense); background: rgba(248,113,113,0.1); }
+    .ex-pagination { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.75rem; }
+    .ex-empty {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem;
+      padding: 2rem 1rem; text-align: center; color: var(--ex-muted); font-size: 0.8rem; border: 1px dashed var(--ex-border); border-radius: 0.85rem;
+    }
+    .ex-empty i, .ex-empty svg { width: 1.25rem; height: 1.25rem; opacity: 0.7; }
+    .ex-mini-list { display: flex; flex-direction: column; gap: 0.45rem; }
+    .ex-mini-row {
+      display: flex; align-items: center; gap: 0.65rem; padding: 0.55rem 0.65rem; border-radius: 0.65rem;
+      background: var(--ex-elevated); border: 1px solid var(--ex-border);
+    }
+    .ex-cat-dot { width: 0.45rem; height: 0.45rem; border-radius: 999px; flex-shrink: 0; }
+    .ex-mini-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+    .ex-mini-main strong { font-size: 0.78rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ex-mini-main span { font-size: 0.65rem; color: var(--ex-faint); }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .ex-insight-row { display: grid; grid-template-columns: 1fr; gap: 0.75rem; margin: 0.75rem 0; }
+    @media (min-width: 800px) { .ex-insight-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    .ex-insight { display: flex; flex-direction: column; gap: 0.35rem; }
+    .ex-insight strong { font-size: 0.85rem; }
+    .ex-budget-edit-row, .ex-inline-form, .ex-recurring-form { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.75rem; }
+    .ex-budget-list, .ex-recurring-list { display: flex; flex-direction: column; gap: 0.75rem; }
+    .ex-budget-item { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; align-items: start; padding-bottom: 0.75rem; border-bottom: 1px solid var(--ex-border); }
+    .ex-progress-block { display: flex; flex-direction: column; gap: 0.4rem; }
+    .ex-progress-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-size: 0.78rem; }
+    .ex-progress-track { height: 0.45rem; border-radius: 999px; background: var(--tf-secondary); overflow: hidden; }
+    .ex-progress-fill { height: 100%; border-radius: 999px; background: var(--ex-accent); transition: width 0.3s ease; }
+    .ex-progress-fill.warn { background: var(--ex-warn); }
+    .ex-progress-fill.crit { background: #fb923c; }
+    .ex-progress-fill.over { background: var(--ex-expense); }
+    .ex-progress-meta { display: flex; flex-wrap: wrap; gap: 0.75rem; font-size: 0.65rem; color: var(--ex-muted); }
+    .ex-budget-badge { font-size: 0.62rem; font-weight: 700; padding: 0.12rem 0.4rem; border-radius: 999px; background: rgba(139,92,246,0.15); color: var(--ex-accent); }
+    .ex-budget-badge.warn { background: rgba(251,191,36,0.15); color: var(--ex-warn); }
+    .ex-budget-badge.crit { background: rgba(251,146,60,0.15); color: #fb923c; }
+    .ex-budget-badge.over { background: rgba(248,113,113,0.15); color: var(--ex-expense); }
+    .ex-recurring-row {
+      display: grid; grid-template-columns: 1fr auto auto; gap: 0.75rem; align-items: center;
+      padding: 0.65rem 0.75rem; border-radius: 0.65rem; background: var(--ex-elevated); border: 1px solid var(--ex-border);
+    }
+    .ex-recurring-row strong { display: block; font-size: 0.8rem; }
+    .ex-cal-nav { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+    .ex-cal-nav h3 { margin: 0; flex: 1; text-align: center; font-size: 0.95rem; }
+    .ex-cal-grid-head, .ex-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.35rem; }
+    .ex-cal-grid-head { margin-bottom: 0.35rem; }
+    .ex-cal-grid-head span { text-align: center; font-size: 0.65rem; color: var(--ex-faint); font-weight: 600; }
+    .ex-cal-cell {
+      min-height: 4.2rem; border-radius: 0.55rem; border: 1px solid var(--ex-border); background: var(--ex-card);
+      color: var(--ex-text); padding: 0.35rem; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 0.2rem;
+      background-image: linear-gradient(180deg, rgba(248,113,113, calc(var(--heat, 0) * 0.28)), transparent 70%);
+      transition: border-color 0.15s ease;
+    }
+    .ex-cal-cell.empty { background: transparent; border-color: transparent; cursor: default; min-height: 0; }
+    .ex-cal-cell.today { box-shadow: inset 0 0 0 1px rgba(139, 92, 246, 0.55); }
+    .ex-cal-cell.selected { border-color: var(--ex-accent); }
+    .ex-cal-cell:not(.empty):hover { border-color: color-mix(in srgb, var(--ex-border) 40%, #52525B); }
+    .ex-cal-num { font-size: 0.72rem; font-weight: 700; }
+    .ex-cal-amt { font-size: 0.58rem; color: var(--ex-expense); font-variant-numeric: tabular-nums; }
+    .ex-cal-day-actions { margin-top: 0.75rem; }
+    .ex-hist-table { overflow-x: auto; }
+    .ex-modal-panel {
+      width: 100%; max-width: 28rem; border-radius: 1rem; border: 1px solid var(--ex-border);
+      background: var(--ex-card); color: var(--ex-text); padding: 1rem; box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    .ex-modal-panel h3 { margin: 0; font-size: 0.9rem; font-weight: 700; }
+    .ex-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; margin-top: 0.85rem; }
+    .ex-form-grid .full { grid-column: 1 / -1; }
+    .ex-form-grid label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.68rem; font-weight: 600; color: var(--ex-muted); }
+    .ex-modal-actions { display: flex; justify-content: flex-end; gap: 0.45rem; margin-top: 1rem; }
+    @media (max-width: 640px) {
+      .ex-form-grid { grid-template-columns: 1fr; }
+      .ex-tab span { display: none; }
+      .ex-recurring-row { grid-template-columns: 1fr; }
+      .ex-cal-cell { min-height: 3.2rem; }
+    }
+  </style>
+</head>
+<body class="h-full bg-tf-bg text-tf-text antialiased overflow-x-hidden">
+  <div id="app" class="flex h-full min-h-screen w-full overflow-x-hidden">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="fixed inset-0 z-30 hidden tf-overlay backdrop-blur-sm lg:hidden"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col border-r border-tf-border bg-tf-sidebar transition-transform duration-200 lg:static lg:translate-x-0 shrink-0">
+      <div class="flex items-center justify-between px-4 py-4 border-b border-tf-subtle">
+        <div class="flex items-center gap-2.5">
+          <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-tf-accent text-white shadow-tf-sm">
+            <i data-lucide="check-square" class="h-4 w-4"></i>
+          </div>
+          <div>
+            <h1 class="text-sm font-bold tracking-tight">Taskflow</h1>
+            <p class="text-[11px] text-tf-muted">Personal Workspace</p>
+          </div>
+        </div>
+        <button id="btn-close-sidebar" type="button" class="rounded-lg p-1.5 text-tf-muted tf-icon-btn lg:hidden" aria-label="Close sidebar">
+          <i data-lucide="x" class="h-4 w-4"></i>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto custom-scroll px-3 py-3 space-y-5">
+        <!-- Smart Views -->
+        <div>
+          <p class="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-tf-faint">Views</p>
+          <nav id="smart-nav" class="space-y-0.5"></nav>
+        </div>
+
+        <!-- Projects -->
+        <div>
+          <div class="flex items-center justify-between px-2.5 mb-1.5">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-tf-faint">Projects</p>
+            <button id="btn-new-project" type="button" class="rounded p-0.5 text-tf-faint hover:bg-tf-hover hover:text-tf-accent" title="New Project" aria-label="New Project">
+              <i data-lucide="plus" class="h-3.5 w-3.5"></i>
+            </button>
+          </div>
+          <nav id="project-nav" class="space-y-0.5"></nav>
+        </div>
+
+        <!-- Compact Focus Timer Widget -->
+        <div class="rounded-xl border border-tf-border bg-tf-secondary p-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="flex items-center gap-1.5 text-xs font-semibold text-tf-text">
+              <i data-lucide="timer" class="h-3.5 w-3.5 text-tf-accent"></i>
+              Focus Timer
+            </span>
+            <button id="btn-timer-mode" type="button" class="text-[11px] font-medium text-tf-accent hover:underline">25m Focus</button>
+          </div>
+          <div id="timer-display" class="text-2xl font-bold tabular-nums tracking-tight text-center py-1">25:00</div>
+          <p id="timer-task-label" class="text-[11px] text-center text-tf-muted truncate mb-2.5">Select a task to focus</p>
+          <div class="flex items-center justify-center gap-1.5">
+            <button id="btn-timer-toggle" type="button" class="flex-1 inline-flex items-center justify-center gap-1 rounded-lg tf-btn-primary px-2.5 py-1.5 text-xs font-medium transition">
+              <i data-lucide="play" class="h-3.5 w-3.5"></i>
+              <span>Start</span>
+            </button>
+            <button id="btn-timer-reset" type="button" class="rounded-lg border border-tf-border bg-tf-elevated p-1.5 text-tf-muted hover:bg-tf-hover" title="Reset timer" aria-label="Reset timer">
+              <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sidebar Footer: Backup & Theme -->
+      <div class="border-t border-tf-subtle p-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1">
+          <button id="btn-export" type="button" class="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-tf-muted hover:bg-tf-hover hover:text-tf-text" title="Export JSON">
+            <i data-lucide="download" class="h-3.5 w-3.5"></i>
+            <span>Export</span>
+          </button>
+          <label for="input-import" class="cursor-pointer inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-tf-muted hover:bg-tf-hover hover:text-tf-text" title="Import JSON">
+            <i data-lucide="upload" class="h-3.5 w-3.5"></i>
+            <span>Import</span>
+            <input id="input-import" type="file" accept="application/json" class="hidden">
+          </label>
+        </div>
+        <button id="btn-theme" type="button" class="rounded-lg p-1.5 text-tf-muted tf-icon-btn" title="Toggle theme" aria-label="Toggle theme">
+          <i id="theme-icon" data-lucide="moon" class="h-4 w-4"></i>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+      <!-- Top Bar -->
+      <header class="flex flex-wrap items-center justify-between gap-3 border-b border-tf-border bg-tf-surface px-4 py-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button id="btn-open-sidebar" type="button" class="rounded-lg p-1.5 text-tf-muted tf-icon-btn lg:hidden" aria-label="Open menu">
+            <i data-lucide="menu" class="h-5 w-5"></i>
+          </button>
+          <div class="min-w-0">
+            <h2 id="view-title" class="text-base font-bold truncate">All Tasks</h2>
+            <p id="view-subtitle" class="text-xs text-tf-muted">Manage priorities, subtasks, and deadlines</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <!-- Search -->
+          <div class="relative">
+            <i data-lucide="search" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-tf-faint"></i>
+            <input id="search-input" type="text" placeholder="Search tasks (/)" class="w-40 sm:w-56 rounded-lg tf-input pl-8 pr-3 py-1.5 text-xs">
+          </div>
+
+          <!-- List / Kanban Switcher -->
+          <div id="layout-switcher" class="inline-flex rounded-lg border border-tf-border bg-tf-secondary p-0.5" role="group" aria-label="Layout mode">
+            <button id="btn-layout-list" type="button" class="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium bg-tf-elevated text-tf-text shadow-tf-sm">
+              <i data-lucide="list" class="h-3.5 w-3.5"></i>
+              <span class="hidden sm:inline">List</span>
+            </button>
+            <button id="btn-layout-board" type="button" class="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-tf-muted hover:text-tf-text">
+              <i data-lucide="columns-3" class="h-3.5 w-3.5"></i>
+              <span class="hidden sm:inline">Board</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Stats Strip + Quick Add + Filters -->
+      <div class="flex-1 overflow-y-auto custom-scroll px-4 py-4">
+        <div id="task-workspace" class="space-y-4">
+        <!-- Stats Row -->
+        <section class="grid grid-cols-2 sm:grid-cols-4 gap-3" aria-label="Task statistics">
+          <div class="rounded-xl border border-tf-border bg-tf-surface p-3">
+            <p class="text-[11px] font-medium text-tf-muted">Active Tasks</p>
+            <p id="stat-active" class="mt-0.5 text-xl font-bold tabular-nums">0</p>
+          </div>
+          <div class="rounded-xl border border-tf-border bg-tf-surface p-3">
+            <p class="text-[11px] font-medium text-tf-muted">Completed</p>
+            <p id="stat-done" class="mt-0.5 text-xl font-bold tabular-nums text-tf-success">0</p>
+          </div>
+          <div class="rounded-xl border border-tf-border bg-tf-surface p-3">
+            <p class="text-[11px] font-medium text-tf-muted">Overdue</p>
+            <p id="stat-overdue" class="mt-0.5 text-xl font-bold tabular-nums text-tf-error">0</p>
+          </div>
+          <div class="rounded-xl border border-tf-border bg-tf-surface p-3">
+            <div class="flex items-center justify-between">
+              <p class="text-[11px] font-medium text-tf-muted">Progress</p>
+              <span id="stat-pct" class="text-[11px] font-semibold tabular-nums text-tf-accent">0%</span>
+            </div>
+            <div class="mt-2 h-2 w-full rounded-full bg-tf-secondary overflow-hidden">
+              <div id="stat-bar" class="h-full rounded-full bg-tf-accent transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Quick Add Form -->
+        <form id="quick-add-form" class="rounded-xl border border-tf-border bg-tf-surface p-3 shadow-tf-sm">
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="quick-title" type="text" required placeholder="Add a new task... (Press N)" class="flex-1 rounded-lg tf-input px-3 py-2 text-sm">
+            <div class="flex items-center gap-2 flex-wrap">
+              <select id="quick-project" aria-label="Task project" class="rounded-lg tf-input px-2.5 py-2 text-xs font-medium"></select>
+              <select id="quick-priority" aria-label="Task priority" class="rounded-lg tf-input px-2.5 py-2 text-xs font-medium">
+                <option value="medium">Medium</option>
+                <option value="high">High Priority</option>
+                <option value="low">Low</option>
+              </select>
+              <input id="quick-due" type="date" aria-label="Due date" class="rounded-lg tf-input px-2.5 py-1.5 text-xs">
+              <button type="submit" class="inline-flex items-center gap-1.5 rounded-lg tf-btn-primary px-3.5 py-2 text-xs font-semibold transition shrink-0">
+                <i data-lucide="plus" class="h-3.5 w-3.5"></i>
+                <span>Add Task</span>
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <!-- Filter & Sort Controls -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div id="priority-filters" class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" data-priority="all" class="filter-pill rounded-full px-3 py-1 text-xs font-medium bg-tf-accent text-white">All</button>
+            <button type="button" data-priority="high" class="filter-pill rounded-full px-3 py-1 text-xs font-medium bg-tf-surface border border-tf-border text-tf-muted hover:bg-tf-hover">High</button>
+            <button type="button" data-priority="medium" class="filter-pill rounded-full px-3 py-1 text-xs font-medium bg-tf-surface border border-tf-border text-tf-muted hover:bg-tf-hover">Medium</button>
+            <button type="button" data-priority="low" class="filter-pill rounded-full px-3 py-1 text-xs font-medium bg-tf-surface border border-tf-border text-tf-muted hover:bg-tf-hover">Low</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="sort-select" aria-label="Sort tasks" class="rounded-lg tf-input px-2.5 py-1 text-xs font-medium text-tf-text">
+              <option value="due">Sort: Due Date</option>
+              <option value="priority">Sort: Priority</option>
+              <option value="created">Sort: Newest</option>
+              <option value="alpha">Sort: A–Z</option>
+            </select>
+            <button id="btn-clear-done" type="button" class="rounded-lg border border-tf-border bg-tf-surface px-2.5 py-1 text-xs font-medium text-tf-muted hover:bg-rose-950/40 hover:text-tf-error hover:border-tf-error">
+              Clear Done
+            </button>
+          </div>
+        </div>
+
+        <!-- Task Container (List or Board) -->
+        <section id="task-container" aria-live="polite"></section>
+        </div>
+
+        <section id="expenses-view" class="hidden" aria-label="Expenses">
+          <div id="expense-dashboard" aria-live="polite"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Task Detail Modal -->
+  <div id="task-modal" class="fixed inset-0 z-50 hidden items-center justify-center tf-overlay p-4 backdrop-blur-sm">
+    <div class="w-full max-w-lg tf-modal-panel overflow-hidden">
+      <div class="flex items-center justify-between border-b border-tf-subtle px-5 py-3.5">
+        <h3 class="text-sm font-bold">Task Details</h3>
+        <button id="btn-close-modal" type="button" class="rounded-lg p-1 text-tf-faint tf-icon-btn" aria-label="Close modal">
+          <i data-lucide="x" class="h-4 w-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto custom-scroll">
+        <div>
+          <label for="edit-title" class="block text-xs font-medium text-tf-muted mb-1">Title</label>
+          <input id="edit-title" type="text" class="w-full rounded-lg tf-input px-3 py-2 text-sm font-medium">
+        </div>
+        <div>
+          <label for="edit-notes" class="block text-xs font-medium text-tf-muted mb-1">Notes</label>
+          <textarea id="edit-notes" rows="2" placeholder="Add context, links, or details..." class="w-full rounded-lg tf-input px-3 py-2 text-xs"></textarea>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div>
+            <label for="edit-status" class="block text-[11px] font-medium text-tf-muted mb-1">Status</label>
+            <select id="edit-status" class="w-full rounded-lg tf-input px-2 py-1.5 text-xs">
+              <option value="todo">To Do</option>
+              <option value="in_progress">In Progress</option>
+              <option value="done">Done</option>
+            </select>
+          </div>
+          <div>
+            <label for="edit-priority" class="block text-[11px] font-medium text-tf-muted mb-1">Priority</label>
+            <select id="edit-priority" class="w-full rounded-lg tf-input px-2 py-1.5 text-xs">
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+          <div>
+            <label for="edit-project" class="block text-[11px] font-medium text-tf-muted mb-1">Project</label>
+            <select id="edit-project" class="w-full rounded-lg tf-input px-2 py-1.5 text-xs"></select>
+          </div>
+          <div>
+            <label for="edit-due" class="block text-[11px] font-medium text-tf-muted mb-1">Due Date</label>
+            <input id="edit-due" type="date" class="w-full rounded-lg tf-input px-2 py-1.5 text-xs">
+          </div>
+        </div>
+        <div>
+          <label for="edit-tags" class="block text-xs font-medium text-tf-muted mb-1">Tags (comma separated)</label>
+          <input id="edit-tags" type="text" placeholder="design, urgent, review" class="w-full rounded-lg tf-input px-3 py-1.5 text-xs">
+        </div>
+
+        <!-- Subtasks -->
+        <div>
+          <p class="text-xs font-medium text-tf-muted mb-1.5">Subtasks</p>
+          <div id="edit-subtasks-list" class="space-y-1.5 mb-2"></div>
+          <div class="flex gap-2">
+            <input id="new-subtask-input" type="text" placeholder="Add a subtask..." class="flex-1 rounded-lg tf-input px-3 py-1.5 text-xs">
+            <button id="btn-add-subtask" type="button" class="rounded-lg tf-btn-secondary px-3 py-1.5 text-xs font-medium">Add</button>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center justify-between border-t border-tf-subtle px-5 py-3">
+        <div class="flex items-center gap-2">
+          <button id="btn-delete-task" type="button" class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-tf-error hover:bg-rose-950/40">
+            <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+            <span>Delete</span>
+          </button>
+          <button id="btn-focus-task" type="button" class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-tf-accent hover:bg-tf-accent-soft">
+            <i data-lucide="timer" class="h-3.5 w-3.5"></i>
+            <span>Focus on this</span>
+          </button>
+        </div>
+        <button id="btn-save-task" type="button" class="rounded-lg tf-btn-primary px-4 py-1.5 text-xs font-semibold">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Project Modal -->
+  <div id="project-modal" class="fixed inset-0 z-50 hidden items-center justify-center tf-overlay p-4 backdrop-blur-sm">
+    <form id="project-form" class="w-full max-w-sm tf-modal-panel p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold">New Project</h3>
+        <button id="btn-close-project-modal" type="button" class="rounded-lg p-1 text-tf-faint tf-icon-btn" aria-label="Close">
+          <i data-lucide="x" class="h-4 w-4"></i>
+        </button>
+      </div>
+      <div>
+        <label for="project-name-input" class="block text-xs font-medium text-tf-muted mb-1">Project Name</label>
+        <input id="project-name-input" type="text" required placeholder="e.g., Launch Q4, Fitness" class="w-full rounded-lg tf-input px-3 py-2 text-sm">
+      </div>
+      <div>
+        <p class="text-xs font-medium text-tf-muted mb-1.5">Color</p>
+        <div id="project-colors" class="flex items-center gap-2"></div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="btn-cancel-project" type="button" class="rounded-lg px-3 py-1.5 text-xs font-medium text-tf-muted hover:bg-tf-hover">Cancel</button>
+        <button type="submit" class="rounded-lg tf-btn-primary px-4 py-1.5 text-xs font-semibold">Create</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden items-center gap-3 rounded-xl bg-tf-elevated border border-tf-border px-4 py-2.5 text-xs font-medium text-tf-text shadow-tf">
+    <span id="toast-msg"></span>
+    <button id="toast-undo" type="button" class="hidden font-bold text-tf-accent hover:underline">Undo</button>
+  </div>
+
+  <!-- Expense transaction modal -->
+  <div id="ex-tx-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+    <form id="ex-tx-form" class="ex-modal-panel">
+      <div class="flex items-center justify-between">
+        <h3 id="ex-tx-modal-title">Add transaction</h3>
+        <button id="ex-tx-close" type="button" class="ex-icon-btn" aria-label="Close">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="ex-form-grid">
+        <label class="full">Description
+          <input id="ex-tx-title" class="ex-input" type="text" required autocomplete="off" placeholder="e.g. Groceries, Salary">
+        </label>
+        <label>Amount
+          <input id="ex-tx-amount" class="ex-input" type="number" min="0.01" step="0.01" inputmode="decimal" required>
+        </label>
+        <label>Type
+          <select id="ex-tx-type" class="ex-input">
+            <option value="expense">Expense</option>
+            <option value="income">Income</option>
+          </select>
+        </label>
+        <label>Category
+          <select id="ex-tx-category" class="ex-input"></select>
+        </label>
+        <label>Payment method
+          <select id="ex-tx-payment" class="ex-input">
+            <option value="cash">Cash</option>
+            <option value="upi">UPI</option>
+            <option value="credit_card">Credit card</option>
+            <option value="debit_card">Debit card</option>
+            <option value="bank_transfer">Bank transfer</option>
+            <option value="other">Other</option>
+          </select>
+        </label>
+        <label class="full">Date
+          <input id="ex-tx-date" class="ex-input" type="date" required>
+        </label>
+        <label class="full">Notes
+          <textarea id="ex-tx-notes" class="ex-input" rows="2" placeholder="Optional notes"></textarea>
+        </label>
+        <label class="full">Tags
+          <input id="ex-tx-tags" class="ex-input" type="text" placeholder="Comma-separated tags">
+        </label>
+      </div>
+      <div class="ex-modal-actions">
+        <button id="ex-tx-cancel" type="button" class="ex-btn">Cancel</button>
+        <button id="ex-tx-save" type="submit" class="ex-btn ex-btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Expense confirm modal -->
+  <div id="ex-confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+    <div class="ex-modal-panel">
+      <h3>Confirm</h3>
+      <p id="ex-confirm-msg" class="ex-muted" style="margin:0.75rem 0 0;line-height:1.45;"></p>
+      <div class="ex-modal-actions">
+        <button id="ex-confirm-no" type="button" class="ex-btn">Cancel</button>
+        <button id="ex-confirm-yes" type="button" class="ex-btn ex-btn-primary">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'taskflow_state_v1';
+      function formatLocalDate(d) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return y + '-' + m + '-' + day;
+      }
+      function todayStr() {
+        return formatLocalDate(new Date());
+      }
+      function addDays(n) {
+        const d = new Date();
+        d.setHours(12, 0, 0, 0);
+        d.setDate(d.getDate() + n);
+        return formatLocalDate(d);
+      }
+
+      const PROJECT_SWATCHES = ['#8B5CF6', '#34D399', '#FBBF24', '#F472B6', '#60A5FA', '#A78BFA'];
+      const EXPENSE_CATEGORIES = ['Food', 'Transport', 'Bills', 'Shopping', 'Health', 'Education', 'Other'];
+      const CATEGORY_META = {
+        Food: { icon: 'utensils', color: '#f59e0b' },
+        Transport: { icon: 'bus', color: '#06b6d4' },
+        Bills: { icon: 'receipt', color: '#6366f1' },
+        Shopping: { icon: 'shopping-bag', color: '#ec4899' },
+        Health: { icon: 'heart-pulse', color: '#10b981' },
+        Education: { icon: 'graduation-cap', color: '#8b5cf6' },
+        Other: { icon: 'circle-ellipsis', color: '#64748b' }
+      };
+      const CURRENCIES = ['INR', 'USD', 'EUR'];
+
+      const defaultState = {
+        theme: 'dark',
+        themeBlackV1: true,
+        activeView: 'all',
+        layout: 'list',
+        priorityFilter: 'all',
+        sortBy: 'due',
+        search: '',
+        projects: [
+          { id: 'inbox', name: 'Inbox', color: '#6366f1' },
+          { id: 'work', name: 'Work', color: '#06b6d4' },
+          { id: 'personal', name: 'Personal', color: '#10b981' },
+          { id: 'learning', name: 'Learning', color: '#f59e0b' }
+        ],
+        tasks: [
+          {
+            id: 't1',
+            title: 'Finalize sprint architecture & API contracts',
+            notes: 'Review auth middleware endpoints and confirm rate limits with backend team.',
+            projectId: 'work',
+            priority: 'high',
+            status: 'in_progress',
+            dueDate: todayStr(),
+            tags: ['sprint', 'backend'],
+            createdAt: Date.now() - 3600000 * 6,
+            subtasks: [
+              { id: 's1', title: 'Audit OpenAPI schema', done: true },
+              { id: 's2', title: 'Verify JWT refresh flow', done: false },
+              { id: 's3', title: 'Share notes in team doc', done: false }
+            ]
+          },
+          {
+            id: 't2',
+            title: 'Prepare portfolio 3D hero demo',
+            notes: 'Optimize lighting and check mobile frame rate under 60fps.',
+            projectId: 'learning',
+            priority: 'medium',
+            status: 'todo',
+            dueDate: addDays(1),
+            tags: ['threejs', 'ui'],
+            createdAt: Date.now() - 3600000 * 4,
+            subtasks: [
+              { id: 's4', title: 'Bake ambient occlusion', done: true },
+              { id: 's5', title: 'Test responsive canvas resize', done: false }
+            ]
+          },
+          {
+            id: 't3',
+            title: 'Book dental checkup appointment',
+            notes: 'Prefer morning slot next week.',
+            projectId: 'personal',
+            priority: 'low',
+            status: 'todo',
+            dueDate: addDays(3),
+            tags: ['health'],
+            createdAt: Date.now() - 3600000 * 2,
+            subtasks: []
+          },
+          {
+            id: 't4',
+            title: 'Submit weekly internship progress log',
+            notes: 'Include completed vulnerability audit items.',
+            projectId: 'work',
+            priority: 'high',
+            status: 'todo',
+            dueDate: addDays(-1),
+            tags: ['report'],
+            createdAt: Date.now() - 3600000 * 24,
+            subtasks: []
+          },
+          {
+            id: 't5',
+            title: 'Clean up GitHub README badges',
+            notes: 'Check dark mode contrast on bento grid.',
+            projectId: 'inbox',
+            priority: 'low',
+            status: 'done',
+            dueDate: todayStr(),
+            tags: ['github'],
+            createdAt: Date.now() - 3600000 * 30,
+            subtasks: []
+          }
+        ],
+        currency: 'INR',
+        monthlyBudget: 15000,
+        budgets: [
+          { id: 'b1', category: 'Food', limit: 4000, createdAt: Date.now() - 86400000 },
+          { id: 'b2', category: 'Transport', limit: 2000, createdAt: Date.now() - 86400000 }
+        ],
+        recurring: [],
+        expenseUi: { tab: 'overview' },
+        expenses: [
+          {
+            id: 'e1',
+            title: 'Campus canteen lunch',
+            amount: 180,
+            category: 'Food',
+            date: todayStr(),
+            type: 'expense',
+            paymentMethod: 'upi',
+            notes: '',
+            tags: [],
+            createdAt: Date.now() - 3600000,
+            updatedAt: Date.now() - 3600000
+          },
+          {
+            id: 'e2',
+            title: 'Metro card recharge',
+            amount: 500,
+            category: 'Transport',
+            date: todayStr(),
+            type: 'expense',
+            paymentMethod: 'upi',
+            notes: '',
+            tags: [],
+            createdAt: Date.now() - 7200000,
+            updatedAt: Date.now() - 7200000
+          },
+          {
+            id: 'e3',
+            title: 'Notebooks and pens',
+            amount: 240,
+            category: 'Education',
+            date: addDays(-2),
+            type: 'expense',
+            paymentMethod: 'cash',
+            notes: 'Stationery for the week',
+            tags: ['school'],
+            createdAt: Date.now() - 86400000 * 2,
+            updatedAt: Date.now() - 86400000 * 2
+          },
+          {
+            id: 'e4',
+            title: 'Part-time stipend',
+            amount: 8000,
+            category: 'Salary',
+            date: todayStr().slice(0, 8) + '01',
+            type: 'income',
+            paymentMethod: 'bank_transfer',
+            notes: 'Monthly stipend',
+            tags: ['income'],
+            createdAt: Date.now() - 86400000 * 5,
+            updatedAt: Date.now() - 86400000 * 5
+          }
+        ]
+      };
+
+      let state = loadState();
+      let editingTaskId = null;
+      let editingSubtasks = [];
+      let selectedNewColor = PROJECT_SWATCHES[0];
+      let undoSnapshot = null;
+      let toastTimer = null;
+      let expenseDash = null;
+
+      // Focus Timer State
+      let timerMode = 'focus';
+      let timerSeconds = 25 * 60;
+      let timerInterval = null;
+      let focusedTaskId = null;
+
+      function persistThemeMigration(obj) {
+        try {
+          obj.updatedAt = Date.now();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
+        } catch (e) {}
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.tasks) && Array.isArray(parsed.projects)) {
+              const merged = Object.assign({}, defaultState, parsed);
+              // Preserve existing user data — never inject sample budgets/recurring from defaults
+              merged.expenses = Array.isArray(parsed.expenses) ? parsed.expenses : [];
+              merged.budgets = Array.isArray(parsed.budgets) ? parsed.budgets : [];
+              merged.recurring = Array.isArray(parsed.recurring) ? parsed.recurring : [];
+              merged.monthlyBudget = typeof parsed.monthlyBudget === 'number' ? parsed.monthlyBudget : 0;
+              merged.expenseUi = parsed.expenseUi && typeof parsed.expenseUi === 'object' ? parsed.expenseUi : { tab: 'overview' };
+              if (!CURRENCIES.includes(merged.currency)) merged.currency = 'INR';
+              // One-time migrate existing installs to black theme default
+              // Check parsed flag (not merged) — defaultState.themeBlackV1 must not skip migration
+              let themeMigrated = false;
+              if (parsed.themeBlackV1 !== true) {
+                merged.theme = 'dark';
+                merged.themeBlackV1 = true;
+                themeMigrated = true;
+              }
+              if (merged.theme !== 'light' && merged.theme !== 'dark') {
+                merged.theme = 'dark';
+                themeMigrated = true;
+              }
+              if (typeof window.TaskflowExpenseDashboard === 'function') {
+                window.TaskflowExpenseDashboard.migrate(merged, { todayStr });
+              }
+              if (themeMigrated) persistThemeMigration(merged);
+              return merged;
+            }
+          }
+        } catch (e) {}
+        const fresh = JSON.parse(JSON.stringify(defaultState));
+        if (typeof window.TaskflowExpenseDashboard === 'function') {
+          window.TaskflowExpenseDashboard.migrate(fresh, { todayStr });
+        }
+        return fresh;
+      }
+
+      function saveState() {
+        try {
+          state.updatedAt = Date.now();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
+
+      let audioCtx = null;
+      function ensureAudio() {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          if (!audioCtx) audioCtx = new AudioCtx();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          return audioCtx;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function applyTheme() {
+        const isDark = state.theme !== 'light';
+        state.theme = isDark ? 'dark' : 'light';
+        document.documentElement.classList.toggle('dark', isDark);
+        document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+        const icon = document.getElementById('theme-icon');
+        if (icon) icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+      }
+
+      function showToast(msg, allowUndo = false) {
+        const toast = document.getElementById('toast');
+        const msgEl = document.getElementById('toast-msg');
+        const undoBtn = document.getElementById('toast-undo');
+        msgEl.textContent = msg;
+        undoBtn.classList.toggle('hidden', !allowUndo);
+        toast.classList.remove('hidden');
+        toast.classList.add('flex');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('hidden');
+          toast.classList.remove('flex');
+        }, 4200);
+      }
+
+      function playChime() {
+        try {
+          const ctx = ensureAudio();
+          if (!ctx) return;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.18);
+          gain.gain.setValueAtTime(0.15, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.6);
+        } catch (e) {}
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function isOverdue(task) {
+        return task.status !== 'done' && task.dueDate && task.dueDate < todayStr();
+      }
+
+      function getFilteredTasks() {
+        const q = state.search.trim().toLowerCase();
+        const today = todayStr();
+        let list = state.tasks.filter((t) => {
+          if (state.activeView === 'today') {
+            if (t.dueDate !== today || t.status === 'done') return false;
+          } else if (state.activeView === 'upcoming') {
+            if (!t.dueDate || t.dueDate <= today || t.status === 'done') return false;
+          } else if (state.activeView === 'high') {
+            if (t.priority !== 'high' || t.status === 'done') return false;
+          } else if (state.activeView === 'completed') {
+            if (t.status !== 'done') return false;
+          } else if (state.activeView.startsWith('proj:')) {
+            const pid = state.activeView.slice(5);
+            if (t.projectId !== pid) return false;
+          }
+
+          if (state.priorityFilter !== 'all' && t.priority !== state.priorityFilter) return false;
+
+          if (q) {
+            const hay = (t.title + ' ' + (t.notes || '') + ' ' + (t.tags || []).join(' ')).toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const pRank = { high: 0, medium: 1, low: 2 };
+        list.sort((a, b) => {
+          if (a.status === 'done' && b.status !== 'done') return 1;
+          if (b.status === 'done' && a.status !== 'done') return -1;
+          if (state.sortBy === 'priority') return pRank[a.priority] - pRank[b.priority];
+          if (state.sortBy === 'created') return b.createdAt - a.createdAt;
+          if (state.sortBy === 'alpha') return a.title.localeCompare(b.title);
+          const da = a.dueDate || '9999-12-31';
+          const db = b.dueDate || '9999-12-31';
+          return da.localeCompare(db);
+        });
+        return list;
+      }
+
+      function getProject(id) {
+        return state.projects.find((p) => p.id === id) || state.projects[0] || { id: 'inbox', name: 'Inbox', color: '#8B5CF6' };
+      }
+
+      function renderSidebar() {
+        const smartItems = [
+          { id: 'all', label: 'All Tasks', icon: 'layers', count: state.tasks.filter(t => t.status !== 'done').length },
+          { id: 'today', label: 'Today', icon: 'sun', count: state.tasks.filter(t => t.dueDate === todayStr() && t.status !== 'done').length },
+          { id: 'upcoming', label: 'Upcoming', icon: 'calendar', count: state.tasks.filter(t => t.dueDate > todayStr() && t.status !== 'done').length },
+          { id: 'high', label: 'High Priority', icon: 'flame', count: state.tasks.filter(t => t.priority === 'high' && t.status !== 'done').length },
+          { id: 'completed', label: 'Completed', icon: 'check-circle-2', count: state.tasks.filter(t => t.status === 'done').length },
+          { id: 'expenses', label: 'Expenses', icon: 'wallet', count: (state.expenses || []).length }
+        ];
+
+        const smartNav = document.getElementById('smart-nav');
+        smartNav.innerHTML = smartItems.map((item) => {
+          const active = state.activeView === item.id;
+          return `<button type="button" data-view="${item.id}" class="nav-btn flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${active ? 'tf-nav-active' : 'tf-nav-idle'}">
+            <span class="flex items-center gap-2"><i data-lucide="${item.icon}" class="h-3.5 w-3.5"></i>${item.label}</span>
+            <span class="tabular-nums text-[11px] ${active ? 'text-tf-accent' : 'text-tf-faint'}">${item.count}</span>
+          </button>`;
+        }).join('');
+
+        const projNav = document.getElementById('project-nav');
+        projNav.innerHTML = state.projects.map((p) => {
+          const vid = 'proj:' + p.id;
+          const active = state.activeView === vid;
+          const count = state.tasks.filter(t => t.projectId === p.id && t.status !== 'done').length;
+          return `<button type="button" data-view="${vid}" class="nav-btn flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${active ? 'tf-nav-active' : 'tf-nav-idle'}">
+            <span class="flex items-center gap-2 truncate"><span class="h-2.5 w-2.5 rounded-full shrink-0" style="background:${p.color}"></span><span class="truncate">${escapeHtml(p.name)}</span></span>
+            <span class="tabular-nums text-[11px] text-tf-faint">${count}</span>
+          </button>`;
+        }).join('');
+
+        // Update project dropdowns
+        const projOpts = state.projects.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+        const quickProj = document.getElementById('quick-project');
+        const editProj = document.getElementById('edit-project');
+        const prevQuick = quickProj.value;
+        quickProj.innerHTML = projOpts;
+        editProj.innerHTML = projOpts;
+        if (state.activeView.startsWith('proj:')) {
+          const pid = state.activeView.slice(5);
+          if (state.projects.some(p => p.id === pid)) quickProj.value = pid;
+        } else if (prevQuick && state.projects.some(p => p.id === prevQuick)) {
+          quickProj.value = prevQuick;
+        }
+      }
+
+      function renderHeaderAndStats() {
+        const titleEl = document.getElementById('view-title');
+        const subEl = document.getElementById('view-subtitle');
+        const labels = {
+          all: ['All Tasks', 'All tasks across your workspace'],
+          today: ['Today', 'Tasks due today (' + todayStr() + ')'],
+          upcoming: ['Upcoming', 'Scheduled for future dates'],
+          high: ['High Priority', 'Focus on your most critical items'],
+          completed: ['Completed', 'Finished tasks archive'],
+          expenses: ['Expense Tracker', 'Income, spending, budgets, and reports']
+        };
+        if (state.activeView.startsWith('proj:')) {
+          const p = getProject(state.activeView.slice(5));
+          titleEl.textContent = p ? p.name : 'Project';
+          subEl.textContent = 'Project tasks & milestones';
+        } else {
+          const [t, s] = labels[state.activeView] || labels.all;
+          titleEl.textContent = t;
+          subEl.textContent = s;
+        }
+
+        const total = state.tasks.length;
+        const done = state.tasks.filter(t => t.status === 'done').length;
+        const active = total - done;
+        const overdue = state.tasks.filter(isOverdue).length;
+        const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+        document.getElementById('stat-active').textContent = active;
+        document.getElementById('stat-done').textContent = done;
+        document.getElementById('stat-overdue').textContent = overdue;
+        document.getElementById('stat-pct').textContent = pct + '%';
+        document.getElementById('stat-bar').style.width = pct + '%';
+
+        // Layout switcher styling
+        const btnList = document.getElementById('btn-layout-list');
+        const btnBoard = document.getElementById('btn-layout-board');
+        const activeCls = ['bg-tf-elevated', 'text-tf-text', 'shadow-tf-sm'];
+        const idleCls = ['text-tf-muted'];
+        if (state.layout === 'list') {
+          btnList.classList.add(...activeCls); btnList.classList.remove(...idleCls);
+          btnBoard.classList.remove(...activeCls); btnBoard.classList.add(...idleCls);
+        } else {
+          btnBoard.classList.add(...activeCls); btnBoard.classList.remove(...idleCls);
+          btnList.classList.remove(...activeCls); btnList.classList.add(...idleCls);
+        }
+
+        // Priority filter pills
+        document.querySelectorAll('.filter-pill').forEach((btn) => {
+          const on = btn.dataset.priority === state.priorityFilter;
+          btn.className = on
+            ? 'filter-pill rounded-full px-3 py-1 text-xs font-medium bg-tf-accent text-white'
+            : 'filter-pill rounded-full px-3 py-1 text-xs font-medium bg-tf-surface border border-tf-border text-tf-muted hover:bg-tf-hover';
+        });
+      }
+
+      function priorityBadge(p) {
+        if (p === 'high') return '<span class="rounded-md bg-rose-950/70 px-1.5 py-0.5 text-[10px] font-semibold text-tf-error">High</span>';
+        if (p === 'medium') return '<span class="rounded-md bg-amber-950/50 px-1.5 py-0.5 text-[10px] font-semibold text-tf-warning">Medium</span>';
+        return '<span class="rounded-md bg-tf-elevated px-1.5 py-0.5 text-[10px] font-semibold text-tf-muted">Low</span>';
+      }
+
+      function renderTaskCard(task, isBoard = false) {
+        const proj = getProject(task.projectId);
+        const done = task.status === 'done';
+        const over = isOverdue(task);
+        const subTotal = (task.subtasks || []).length;
+        const subDone = (task.subtasks || []).filter(s => s.done).length;
+        const tagsHtml = (task.tags || []).slice(0, 3).map(tag => `<span class="rounded bg-tf-elevated px-1.5 py-0.5 text-[10px] text-tf-muted">#${escapeHtml(tag)}</span>`).join('');
+
+        return `<article draggable="${isBoard ? 'true' : 'false'}" data-id="${task.id}" class="task-card group flex items-start gap-3 rounded-xl border border-tf-border bg-tf-surface p-3 transition hover:shadow-tf-sm ${done ? 'opacity-65' : ''}">
+          <button type="button" data-action="toggle" data-id="${task.id}" aria-label="Toggle task completion" class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition ${done ? 'border-tf-success bg-tf-success text-white' : 'border-tf-border hover:border-tf-accent'}">
+            ${done ? '<i data-lucide="check" class="h-3 w-3"></i>' : ''}
+          </button>
+          <div class="flex-1 min-w-0 cursor-pointer" data-action="edit" data-id="${task.id}">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-sm font-medium leading-snug ${done ? 'line-through text-tf-faint' : ''}">${escapeHtml(task.title)}</h3>
+              ${priorityBadge(task.priority)}
+            </div>
+            ${task.notes ? `<p class="mt-0.5 text-xs text-tf-muted line-clamp-1">${escapeHtml(task.notes)}</p>` : ''}
+            <div class="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-tf-muted">
+              <span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full" style="background:${proj.color}"></span>${escapeHtml(proj.name)}</span>
+              ${task.dueDate ? `<span class="inline-flex items-center gap-1 ${over ? 'font-semibold text-tf-error' : ''}"><i data-lucide="calendar" class="h-3 w-3"></i>${task.dueDate === todayStr() ? 'Today' : task.dueDate}${over ? ' (Overdue)' : ''}</span>` : ''}
+              ${subTotal > 0 ? `<span class="inline-flex items-center gap-1 tabular-nums"><i data-lucide="list-checks" class="h-3 w-3"></i>${subDone}/${subTotal}</span>` : ''}
+              ${tagsHtml}
+            </div>
+          </div>
+          <div class="flex items-center gap-1 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition">
+            <button type="button" data-action="focus" data-id="${task.id}" class="rounded-lg p-1.5 text-tf-faint hover:bg-tf-accent-soft hover:text-tf-accent" title="Start focus timer">
+              <i data-lucide="timer" class="h-3.5 w-3.5"></i>
+            </button>
+            <button type="button" data-action="edit" data-id="${task.id}" class="rounded-lg p-1.5 text-tf-faint hover:bg-tf-hover hover:text-tf-text" title="Edit task">
+              <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
+            </button>
+          </div>
+        </article>`;
+      }
+
+      function renderTasks() {
+        const container = document.getElementById('task-container');
+        const tasks = getFilteredTasks();
+
+        if (state.layout === 'list') {
+          if (tasks.length === 0) {
+            container.innerHTML = `<div class="rounded-2xl border border-dashed border-tf-border p-10 text-center">
+              <p class="text-sm font-semibold text-tf-muted">No tasks match this view</p>
+              <p class="mt-1 text-xs text-tf-faint">Add a task above or adjust your filters.</p>
+            </div>`;
+          } else {
+            container.innerHTML = `<div class="space-y-2">${tasks.map(t => renderTaskCard(t, false)).join('')}</div>`;
+          }
+        } else {
+          const cols = [
+            { id: 'todo', title: 'To Do', dot: '#71717A' },
+            { id: 'in_progress', title: 'In Progress', dot: '#8B5CF6' },
+            { id: 'done', title: 'Done', dot: '#34D399' }
+          ];
+          container.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-3 gap-4">${cols.map((col) => {
+            const colTasks = tasks.filter(t => t.status === col.id);
+            return `<div class="kanban-col flex flex-col rounded-xl bg-tf-secondary p-3 min-h-[260px]" data-status="${col.id}">
+              <div class="flex items-center justify-between mb-3 px-1">
+                <span class="flex items-center gap-2 text-xs font-bold"><span class="h-2 w-2 rounded-full" style="background:${col.dot}"></span>${col.title}</span>
+                <span class="rounded-full bg-tf-elevated px-2 py-0.5 text-[11px] font-semibold tabular-nums text-tf-muted">${colTasks.length}</span>
+              </div>
+              <div class="space-y-2 flex-1">
+                ${colTasks.length ? colTasks.map(t => renderTaskCard(t, true)).join('') : '<p class="py-8 text-center text-xs text-tf-faint">Drop tasks here</p>'}
+              </div>
+            </div>`;
+          }).join('')}</div>`;
+          bindKanbanDragDrop();
+        }
+      }
+
+      function bindKanbanDragDrop() {
+        let draggedId = null;
+        document.querySelectorAll('.task-card[draggable="true"]').forEach((card) => {
+          card.addEventListener('dragstart', (e) => {
+            draggedId = card.dataset.id;
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', card.dataset.id);
+            card.classList.add('dragging');
+          });
+          card.addEventListener('dragend', () => {
+            card.classList.remove('dragging');
+            draggedId = null;
+          });
+        });
+        document.querySelectorAll('.kanban-col').forEach((col) => {
+          col.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            col.classList.add('drag-over');
+          });
+          col.addEventListener('dragleave', (e) => {
+            if (!col.contains(e.relatedTarget)) col.classList.remove('drag-over');
+          });
+          col.addEventListener('drop', (e) => {
+            e.preventDefault();
+            col.classList.remove('drag-over');
+            const droppedId = draggedId || e.dataTransfer.getData('text/plain');
+            if (!droppedId) return;
+            const task = state.tasks.find(t => t.id === droppedId);
+            if (task && task.status !== col.dataset.status) {
+              task.status = col.dataset.status;
+              if (task.status === 'done' && typeof confetti === 'function') {
+                confetti({ particleCount: 28, spread: 50, origin: { y: 0.7 } });
+              }
+              saveState();
+              renderAll();
+            }
+          });
+        });
+      }
+
+      function formatMoney(amount) {
+        const currency = CURRENCIES.includes(state.currency) ? state.currency : 'INR';
+        const locale = currency === 'USD' ? 'en-US' : currency === 'EUR' ? 'de-DE' : 'en-IN';
+        const value = Number.isFinite(Number(amount)) ? Number(amount) : 0;
+        try {
+          return new Intl.NumberFormat(locale, {
+            style: 'currency',
+            currency,
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+          }).format(value);
+        } catch (err) {
+          return currency + ' ' + value.toFixed(2);
+        }
+      }
+
+      function ensureExpenseDash() {
+        if (expenseDash) return expenseDash;
+        if (typeof window.TaskflowExpenseDashboard !== 'function') return null;
+        expenseDash = window.TaskflowExpenseDashboard({
+          getState: () => state,
+          saveState,
+          showToast,
+          formatMoney,
+          escapeHtml,
+          todayStr,
+          formatLocalDate,
+          addDays,
+          setUndoSnapshot: (snap) => { undoSnapshot = snap; },
+          renderAll: () => renderAll()
+        });
+        return expenseDash;
+      }
+
+      function renderExpenses() {
+        if (!Array.isArray(state.expenses)) state.expenses = [];
+        if (!Array.isArray(state.budgets)) state.budgets = [];
+        if (!Array.isArray(state.recurring)) state.recurring = [];
+        if (typeof state.monthlyBudget !== 'number') state.monthlyBudget = 0;
+        const dash = ensureExpenseDash();
+        if (!dash) {
+          const host = document.getElementById('expense-dashboard');
+          if (host) host.innerHTML = '<div class="ex-empty">Expense dashboard failed to load.</div>';
+          return;
+        }
+        if (state.search && state.expenseUi) {
+          state.expenseUi.txQuery = state.search;
+        }
+        dash.render();
+      }
+
+      function syncWorkspaceChrome() {
+        const onExpenses = state.activeView === 'expenses';
+        document.getElementById('task-workspace').classList.toggle('hidden', onExpenses);
+        document.getElementById('expenses-view').classList.toggle('hidden', !onExpenses);
+        document.getElementById('layout-switcher').classList.toggle('hidden', onExpenses);
+        const search = document.getElementById('search-input');
+        if (search) search.placeholder = onExpenses ? 'Search expenses (/)' : 'Search tasks (/)';
+      }
+
+      function renderAll() {
+        applyTheme();
+        renderSidebar();
+        renderHeaderAndStats();
+        syncWorkspaceChrome();
+        if (state.activeView === 'expenses') renderExpenses();
+        else renderTasks();
+        updateTimerUI();
+      }
+
+      function openTaskModal(taskId) {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task) return;
+        editingTaskId = taskId;
+        editingSubtasks = JSON.parse(JSON.stringify(task.subtasks || []));
+
+        document.getElementById('edit-title').value = task.title;
+        document.getElementById('edit-notes').value = task.notes || '';
+        document.getElementById('edit-status').value = task.status;
+        document.getElementById('edit-priority').value = task.priority;
+        document.getElementById('edit-project').value = task.projectId;
+        document.getElementById('edit-due').value = task.dueDate || '';
+        document.getElementById('edit-tags').value = (task.tags || []).join(', ');
+        renderModalSubtasks();
+
+        const modal = document.getElementById('task-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function closeTaskModal() {
+        const modal = document.getElementById('task-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        editingTaskId = null;
+      }
+
+      function renderModalSubtasks() {
+        const list = document.getElementById('edit-subtasks-list');
+        if (editingSubtasks.length === 0) {
+          list.innerHTML = '<p class="text-xs text-tf-faint">No subtasks yet.</p>';
+          return;
+        }
+        list.innerHTML = editingSubtasks.map((s) => `
+          <div class="flex items-center justify-between gap-2 rounded-lg bg-tf-elevated px-2.5 py-1.5">
+            <label class="flex items-center gap-2 text-xs cursor-pointer flex-1 min-w-0">
+              <input type="checkbox" data-sub-toggle="${s.id}" ${s.done ? 'checked' : ''} class="rounded border-tf-border text-tf-accent">
+              <span class="truncate ${s.done ? 'line-through text-tf-faint' : ''}">${escapeHtml(s.title)}</span>
+            </label>
+            <button type="button" data-sub-del="${s.id}" class="text-tf-faint hover:text-tf-error p-0.5" aria-label="Remove subtask">
+              <i data-lucide="x" class="h-3.5 w-3.5"></i>
+            </button>
+          </div>
+        `).join('');
+        if (window.lucide) lucide.createIcons();
+      }
+
+      // Focus Timer Helpers
+      function updateTimerUI() {
+        const mins = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+        const secs = String(timerSeconds % 60).padStart(2, '0');
+        document.getElementById('timer-display').textContent = `${mins}:${secs}`;
+        document.getElementById('btn-timer-mode').textContent = timerMode === 'focus' ? '25m Focus' : '5m Break';
+        const toggleBtn = document.getElementById('btn-timer-toggle');
+        toggleBtn.innerHTML = timerInterval
+          ? '<i data-lucide="pause" class="h-3.5 w-3.5"></i><span>Pause</span>'
+          : '<i data-lucide="play" class="h-3.5 w-3.5"></i><span>Start</span>';
+        const task = state.tasks.find(t => t.id === focusedTaskId);
+        document.getElementById('timer-task-label').textContent = task ? task.title : 'Select a task to focus';
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function clearTimerInterval() {
+        if (timerInterval) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+        }
+      }
+
+      function stopTimer() {
+        clearTimerInterval();
+        updateTimerUI();
+      }
+
+      function finishTimerSession() {
+        clearTimerInterval();
+        const finishedFocus = timerMode === 'focus';
+        playChime();
+        showToast(finishedFocus ? 'Focus session complete! Take a short break.' : 'Break finished! Ready to focus.');
+        timerMode = finishedFocus ? 'break' : 'focus';
+        timerSeconds = timerMode === 'focus' ? 25 * 60 : 5 * 60;
+        updateTimerUI();
+      }
+
+      function toggleTimer() {
+        if (timerInterval) {
+          stopTimer();
+          return;
+        }
+        ensureAudio();
+        timerInterval = setInterval(() => {
+          if (timerSeconds > 1) {
+            timerSeconds--;
+            updateTimerUI();
+            return;
+          }
+          timerSeconds = 0;
+          finishTimerSession();
+        }, 1000);
+        updateTimerUI();
+      }
+
+      // Event Listeners
+      document.getElementById('quick-add-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const titleInput = document.getElementById('quick-title');
+        const title = titleInput.value.trim();
+        if (!title) return;
+        const projId = document.getElementById('quick-project').value || 'inbox';
+        const priority = document.getElementById('quick-priority').value;
+        const dueDate = document.getElementById('quick-due').value || (state.activeView === 'today' ? todayStr() : '');
+
+        state.tasks.unshift({
+          id: 't_' + Date.now(),
+          title,
+          notes: '',
+          projectId: projId,
+          priority,
+          status: 'todo',
+          dueDate,
+          tags: [],
+          createdAt: Date.now(),
+          subtasks: []
+        });
+        titleInput.value = '';
+        saveState();
+        renderAll();
+        showToast('Task added');
+      });
+
+      // Delegated Sidebar Nav
+      document.getElementById('sidebar').addEventListener('click', (e) => {
+        const btn = e.target.closest('.nav-btn');
+        if (!btn) return;
+        state.activeView = btn.dataset.view;
+        if (state.activeView.startsWith('proj:')) {
+          document.getElementById('quick-project').value = state.activeView.slice(5);
+        }
+        saveState();
+        renderAll();
+        closeMobileSidebar();
+      });
+
+      // Delegated Task Actions
+      document.getElementById('task-container').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const id = btn.dataset.id;
+        const task = state.tasks.find(t => t.id === id);
+        if (!task) return;
+
+        if (action === 'toggle') {
+          task.status = task.status === 'done' ? 'todo' : 'done';
+          if (task.status === 'done' && task.priority === 'high' && typeof confetti === 'function') {
+            confetti({ particleCount: 36, spread: 60, origin: { y: 0.7 } });
+          }
+          saveState();
+          renderAll();
+        } else if (action === 'edit') {
+          openTaskModal(id);
+        } else if (action === 'focus') {
+          focusedTaskId = id;
+          timerMode = 'focus';
+          timerSeconds = 25 * 60;
+          stopTimer();
+          toggleTimer();
+          showToast('Focusing on: ' + task.title);
+        }
+      });
+
+      // Filter, Search, Sort, Layout
+      document.getElementById('search-input').addEventListener('input', (e) => {
+        state.search = e.target.value;
+        if (state.activeView === 'expenses') {
+          if (!state.expenseUi) state.expenseUi = { tab: 'transactions' };
+          state.expenseUi.txQuery = state.search;
+          state.expenseUi.txPage = 1;
+          if (state.search.trim()) state.expenseUi.tab = 'transactions';
+        }
+        saveState();
+        if (state.activeView === 'expenses') renderExpenses();
+        else {
+          renderTasks();
+          if (window.lucide) lucide.createIcons();
+        }
+      });
+
+      document.getElementById('priority-filters').addEventListener('click', (e) => {
+        const btn = e.target.closest('.filter-pill');
+        if (!btn) return;
+        state.priorityFilter = btn.dataset.priority;
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('sort-select').addEventListener('change', (e) => {
+        state.sortBy = e.target.value;
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('btn-layout-list').addEventListener('click', () => {
+        state.layout = 'list';
+        saveState();
+        renderAll();
+      });
+      document.getElementById('btn-layout-board').addEventListener('click', () => {
+        state.layout = 'board';
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('btn-clear-done').addEventListener('click', () => {
+        const doneCount = state.tasks.filter(t => t.status === 'done').length;
+        if (doneCount === 0) {
+          showToast('No completed tasks to clear');
+          return;
+        }
+        undoSnapshot = { kind: 'tasks', data: JSON.parse(JSON.stringify(state.tasks)) };
+        state.tasks = state.tasks.filter(t => t.status !== 'done');
+        saveState();
+        renderAll();
+        showToast(`Cleared ${doneCount} completed task${doneCount > 1 ? 's' : ''}`, true);
+      });
+
+      document.getElementById('toast-undo').addEventListener('click', () => {
+        if (!undoSnapshot) return;
+        if (undoSnapshot.kind === 'expenses') {
+          state.expenses = undoSnapshot.data;
+          undoSnapshot = null;
+          saveState();
+          renderAll();
+          showToast('Expense restored');
+          return;
+        }
+        state.tasks = undoSnapshot.kind === 'tasks' ? undoSnapshot.data : undoSnapshot;
+        undoSnapshot = null;
+        saveState();
+        renderAll();
+        showToast('Restored tasks');
+      });
+
+      // Task Modal Handlers
+      document.getElementById('btn-close-modal').addEventListener('click', closeTaskModal);
+      document.getElementById('task-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'task-modal') closeTaskModal();
+      });
+
+      function addSubtaskFromInput() {
+        const inp = document.getElementById('new-subtask-input');
+        const val = inp.value.trim();
+        if (!val) return;
+        editingSubtasks.push({ id: 'sub_' + Date.now(), title: val, done: false });
+        inp.value = '';
+        renderModalSubtasks();
+      }
+      document.getElementById('btn-add-subtask').addEventListener('click', addSubtaskFromInput);
+      document.getElementById('new-subtask-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addSubtaskFromInput();
+        }
+      });
+
+      document.getElementById('edit-subtasks-list').addEventListener('click', (e) => {
+        const del = e.target.closest('[data-sub-del]');
+        if (del) {
+          editingSubtasks = editingSubtasks.filter(s => s.id !== del.dataset.subDel);
+          renderModalSubtasks();
+          return;
+        }
+        const chk = e.target.closest('[data-sub-toggle]');
+        if (chk) {
+          const item = editingSubtasks.find(s => s.id === chk.dataset.subToggle);
+          if (item) item.done = chk.checked;
+          renderModalSubtasks();
+        }
+      });
+
+      document.getElementById('btn-save-task').addEventListener('click', () => {
+        const task = state.tasks.find(t => t.id === editingTaskId);
+        if (!task) return;
+        const newTitle = document.getElementById('edit-title').value.trim();
+        if (!newTitle) return;
+        task.title = newTitle;
+        task.notes = document.getElementById('edit-notes').value.trim();
+        task.status = document.getElementById('edit-status').value;
+        task.priority = document.getElementById('edit-priority').value;
+        task.projectId = document.getElementById('edit-project').value;
+        task.dueDate = document.getElementById('edit-due').value;
+        task.tags = document.getElementById('edit-tags').value.split(',').map(s => s.trim()).filter(Boolean);
+        task.subtasks = editingSubtasks;
+        saveState();
+        closeTaskModal();
+        renderAll();
+        showToast('Task updated');
+      });
+
+      document.getElementById('btn-delete-task').addEventListener('click', () => {
+        if (!editingTaskId) return;
+        undoSnapshot = { kind: 'tasks', data: JSON.parse(JSON.stringify(state.tasks)) };
+        state.tasks = state.tasks.filter(t => t.id !== editingTaskId);
+        saveState();
+        closeTaskModal();
+        renderAll();
+        showToast('Task deleted', true);
+      });
+
+      document.getElementById('btn-focus-task').addEventListener('click', () => {
+        if (!editingTaskId) return;
+        focusedTaskId = editingTaskId;
+        timerMode = 'focus';
+        timerSeconds = 25 * 60;
+        closeTaskModal();
+        stopTimer();
+        toggleTimer();
+      });
+
+      // Project Modal
+      function openProjectModal() {
+        const swatches = document.getElementById('project-colors');
+        swatches.innerHTML = PROJECT_SWATCHES.map(c => `
+          <button type="button" data-color="${c}" class="h-6 w-6 rounded-full transition ${c === selectedNewColor ? 'ring-2 ring-offset-2 ring-tf-accent ring-offset-tf-surface' : ''}" style="background:${c}" aria-label="Color ${c}"></button>
+        `).join('');
+        const m = document.getElementById('project-modal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+        document.getElementById('project-name-input').focus();
+      }
+      function closeProjectModal() {
+        const m = document.getElementById('project-modal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      }
+      document.getElementById('btn-new-project').addEventListener('click', openProjectModal);
+      document.getElementById('btn-close-project-modal').addEventListener('click', closeProjectModal);
+      document.getElementById('btn-cancel-project').addEventListener('click', closeProjectModal);
+      document.getElementById('project-colors').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-color]');
+        if (!btn) return;
+        selectedNewColor = btn.dataset.color;
+        openProjectModal();
+      });
+      document.getElementById('project-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('project-name-input');
+        const name = inp.value.trim();
+        if (!name) return;
+        const id = 'p_' + Date.now();
+        state.projects.push({ id, name, color: selectedNewColor });
+        state.activeView = 'proj:' + id;
+        inp.value = '';
+        saveState();
+        closeProjectModal();
+        renderAll();
+        showToast('Project created');
+      });
+
+      // Timer Controls
+      document.getElementById('btn-timer-toggle').addEventListener('click', toggleTimer);
+      document.getElementById('btn-timer-reset').addEventListener('click', () => {
+        stopTimer();
+        timerSeconds = timerMode === 'focus' ? 25 * 60 : 5 * 60;
+        updateTimerUI();
+      });
+      document.getElementById('btn-timer-mode').addEventListener('click', () => {
+        stopTimer();
+        timerMode = timerMode === 'focus' ? 'break' : 'focus';
+        timerSeconds = timerMode === 'focus' ? 25 * 60 : 5 * 60;
+        updateTimerUI();
+      });
+
+      // Theme, Export, Import
+      document.getElementById('btn-theme').addEventListener('click', () => {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('btn-export').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify({
+          projects: state.projects,
+          tasks: state.tasks,
+          expenses: state.expenses || [],
+          currency: state.currency || 'INR',
+          monthlyBudget: state.monthlyBudget || 0,
+          budgets: state.budgets || [],
+          recurring: state.recurring || [],
+          expenseUi: state.expenseUi || { tab: 'overview' }
+        }, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `taskflow-backup-${todayStr()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Exported JSON backup');
+      });
+
+      document.getElementById('input-import').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const data = JSON.parse(reader.result);
+            if (Array.isArray(data.tasks) && Array.isArray(data.projects)) {
+              state.projects = data.projects;
+              state.tasks = data.tasks;
+              if (Array.isArray(data.expenses)) state.expenses = data.expenses;
+              if (typeof data.currency === 'string' && CURRENCIES.includes(data.currency)) state.currency = data.currency;
+              if (typeof data.monthlyBudget === 'number') state.monthlyBudget = data.monthlyBudget;
+              if (Array.isArray(data.budgets)) state.budgets = data.budgets;
+              if (Array.isArray(data.recurring)) state.recurring = data.recurring;
+              if (data.expenseUi && typeof data.expenseUi === 'object') state.expenseUi = data.expenseUi;
+              if (typeof window.TaskflowExpenseDashboard === 'function') {
+                window.TaskflowExpenseDashboard.migrate(state, { todayStr });
+              }
+              saveState();
+              renderAll();
+              showToast('Imported workspace backup');
+            } else {
+              showToast('Invalid backup format');
+            }
+          } catch (err) {
+            showToast('Could not parse JSON file');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      // Mobile Sidebar
+      function openMobileSidebar() {
+        document.getElementById('sidebar').classList.remove('-translate-x-full');
+        document.getElementById('sidebar-backdrop').classList.remove('hidden');
+      }
+      function closeMobileSidebar() {
+        document.getElementById('sidebar').classList.add('-translate-x-full');
+        document.getElementById('sidebar-backdrop').classList.add('hidden');
+      }
+      document.getElementById('btn-open-sidebar').addEventListener('click', openMobileSidebar);
+      document.getElementById('btn-close-sidebar').addEventListener('click', closeMobileSidebar);
+      document.getElementById('sidebar-backdrop').addEventListener('click', closeMobileSidebar);
+
+      // Keyboard shortcuts
+      document.addEventListener('keydown', (e) => {
+        const tag = (document.activeElement && document.activeElement.tagName) || '';
+        const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+        const txModal = document.getElementById('ex-tx-modal');
+        const confirmModal = document.getElementById('ex-confirm-modal');
+        const modalOpen = !document.getElementById('task-modal').classList.contains('hidden')
+          || !document.getElementById('project-modal').classList.contains('hidden')
+          || (txModal && !txModal.classList.contains('hidden'))
+          || (confirmModal && !confirmModal.classList.contains('hidden'));
+        if (e.key === 'Escape') {
+          closeTaskModal();
+          closeProjectModal();
+          return;
+        }
+        if (typing || modalOpen) return;
+        if (e.key === 'n' || e.key === 'N') {
+          e.preventDefault();
+          if (state.activeView === 'expenses') {
+            const dash = ensureExpenseDash();
+            if (dash) dash.focusQuickAdd();
+          } else document.getElementById('quick-title').focus();
+        } else if (e.key === '/') {
+          e.preventDefault();
+          document.getElementById('search-input').focus();
+        }
+      });
+
+      document.getElementById('sort-select').value = state.sortBy || 'due';
+      document.getElementById('search-input').value = state.search || '';
+      renderAll();
+    })();
+  </script>
+
+  <!-- Windows Desktop (Electron) Bridge -->
+  <script>
+    (function () {
+      const api = window.taskflowDesktop;
+      if (!api) return;
+
+      // Sync localStorage state to native %APPDATA%\Taskflow\taskflow-data.json
+      const STORAGE_KEY = 'taskflow_state_v1';
+      api.loadState().then((saved) => {
+        let current = null;
+        try {
+          current = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        } catch (e) {}
+        const savedOk = saved && Array.isArray(saved.tasks) && Array.isArray(saved.projects);
+        const currentOk = current && Array.isArray(current.tasks) && Array.isArray(current.projects);
+        if (savedOk && (!currentOk || (saved.updatedAt || 0) > (current.updatedAt || 0))) {
+          // Apply black-theme migration before writing AppData → localStorage
+          if (saved.themeBlackV1 !== true) {
+            saved.theme = 'dark';
+            saved.themeBlackV1 = true;
+            saved.updatedAt = Date.now();
+            api.saveState(saved).catch(() => {});
+          }
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+          window.location.reload();
+          return;
+        }
+        if (!savedOk && currentOk) {
+          api.saveState(current);
+        } else if (currentOk && current.themeBlackV1 === true && savedOk && saved.themeBlackV1 !== true) {
+          api.saveState(current);
+        }
+      }).catch(() => {});
+
+      const origSetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        origSetItem.apply(this, arguments);
+        if (key === STORAGE_KEY) {
+          try {
+            api.saveState(JSON.parse(value));
+          } catch (e) {}
+        }
+      };
+
+      // Trigger native Windows toast notifications when Focus Timer finishes
+      const toastMsg = document.getElementById('toast-msg');
+      if (toastMsg && typeof MutationObserver === 'function') {
+        const obs = new MutationObserver(() => {
+          const text = (toastMsg.textContent || '').trim();
+          if (text.includes('Focus session complete') || text.includes('Break finished')) {
+            api.notify('Taskflow Focus Timer', text);
+          }
+        });
+        obs.observe(toastMsg, { childList: true, characterData: true, subtree: true });
+      }
+
+      // Global Windows shortcut (Ctrl+Shift+T) focuses Quick Add
+      api.onQuickAdd(() => {
+        const expensesOn = document.getElementById('expenses-view') && !document.getElementById('expenses-view').classList.contains('hidden');
+        if (expensesOn) {
+          const title = document.getElementById('ex-tx-title');
+          if (title && document.getElementById('ex-tx-modal') && !document.getElementById('ex-tx-modal').classList.contains('hidden')) {
+            title.focus();
+            return;
+          }
+          const addBtn = document.querySelector('#expense-dashboard [data-ex-add-tx]');
+          if (addBtn) addBtn.click();
+          return;
+        }
+        const inp = document.getElementById('quick-title');
+        if (inp) inp.focus();
+      });
+    })();
+  </script>
+
+</body>
+</html>
