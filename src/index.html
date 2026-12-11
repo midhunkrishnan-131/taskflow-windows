@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en" class="h-full dark">
 <head>
   <meta charset="UTF-8">
@@ -6,7 +6,6 @@
   <title>Taskflow — Advanced To-Do & Focus Workspace</title>
   <script src="vendor/tailwind.3.4.17.js"></script>
   <script src="vendor/lucide.min.js"></script>
-  <script src="vendor/confetti.browser.min.js"></script>
   <script src="vendor/chart.umd.js"></script>
   <script src="expense-dashboard.js"></script>
   <script>
@@ -601,7 +600,7 @@
         </div>
         <div>
           <label for="edit-notes" class="block text-xs font-medium text-tf-muted mb-1">Notes</label>
-          <textarea id="edit-notes" rows="2" placeholder="Add context, links, or details..." class="w-full rounded-lg tf-input px-3 py-2 text-xs"></textarea>
+          <textarea id="edit-notes" rows="5" placeholder="Add context, links, or details..." class="w-full rounded-lg tf-input px-3 py-2 text-xs"></textarea>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           <div>
@@ -934,6 +933,7 @@
       };
 
       let state = loadState();
+      if (normalizeBulletNotesToSubtasks(state)) saveState();
       let editingTaskId = null;
       let editingSubtasks = [];
       let selectedNewColor = PROJECT_SWATCHES[0];
@@ -1065,6 +1065,53 @@
           .replace(/"/g, '&quot;');
       }
 
+      function parseNoteBulletLines(notes) {
+        return String(notes || '')
+          .split(/\r?\n/)
+          .map((line) => line.replace(/^\s*[•\-\*]+\s*/, '').trim())
+          .filter(Boolean);
+      }
+
+      function notesLookLikeBulletList(notes) {
+        const raw = String(notes || '');
+        if (!raw.trim()) return false;
+        if (/[•]/.test(raw)) return true;
+        return raw.includes('\n') && parseNoteBulletLines(raw).length > 1;
+      }
+
+      function promoteNoteBulletsToSubtasks(task) {
+        if (!task || (task.subtasks && task.subtasks.length > 0)) return false;
+        if (!notesLookLikeBulletList(task.notes)) return false;
+        const lines = parseNoteBulletLines(task.notes);
+        if (!lines.length) return false;
+        task.subtasks = lines.map((title, i) => ({
+          id: 'sub_' + task.id + '_' + i,
+          title,
+          done: false
+        }));
+        task.notes = '';
+        return true;
+      }
+
+      function normalizeBulletNotesToSubtasks(appState) {
+        let changed = false;
+        (appState.tasks || []).forEach((task) => {
+          if (promoteNoteBulletsToSubtasks(task)) changed = true;
+        });
+        return changed;
+      }
+
+      function renderNotesHtml(notes) {
+        const lines = parseNoteBulletLines(notes);
+        if (!lines.length) return '';
+        if (lines.length === 1 && !notesLookLikeBulletList(notes)) {
+          return `<p class="mt-0.5 text-xs text-tf-muted break-words">${escapeHtml(lines[0])}</p>`;
+        }
+        return `<ul class="mt-1 list-disc space-y-0.5 pl-4 text-xs text-tf-muted">${
+          lines.map((line) => `<li class="break-words marker:text-tf-faint">${escapeHtml(line)}</li>`).join('')
+        }</ul>`;
+      }
+
       function isOverdue(task) {
         return task.status !== 'done' && task.dueDate && task.dueDate < todayStr();
       }
@@ -1089,7 +1136,8 @@
           if (state.priorityFilter !== 'all' && t.priority !== state.priorityFilter) return false;
 
           if (q) {
-            const hay = (t.title + ' ' + (t.notes || '') + ' ' + (t.tags || []).join(' ')).toLowerCase();
+            const subText = (t.subtasks || []).map(s => s.title).join(' ');
+            const hay = (t.title + ' ' + (t.notes || '') + ' ' + subText + ' ' + (t.tags || []).join(' ')).toLowerCase();
             if (!hay.includes(q)) return false;
           }
           return true;
@@ -1226,6 +1274,15 @@
         const subTotal = (task.subtasks || []).length;
         const subDone = (task.subtasks || []).filter(s => s.done).length;
         const tagsHtml = (task.tags || []).slice(0, 3).map(tag => `<span class="rounded bg-tf-elevated px-1.5 py-0.5 text-[10px] text-tf-muted">#${escapeHtml(tag)}</span>`).join('');
+        const subtasksHtml = subTotal > 0
+          ? `<ul class="mt-1.5 space-y-1">${(task.subtasks || []).map(s => `
+              <li>
+                <button type="button" data-action="toggle-sub" data-id="${task.id}" data-sub-id="${s.id}" class="flex w-full items-start gap-1.5 rounded-md px-0.5 py-0.5 text-left text-[11px] text-tf-muted hover:bg-tf-hover">
+                  <i data-lucide="${s.done ? 'check-square' : 'square'}" class="mt-0.5 h-3.5 w-3.5 shrink-0 ${s.done ? 'text-tf-success' : ''}"></i>
+                  <span class="break-words ${s.done ? 'line-through text-tf-faint' : ''}">${escapeHtml(s.title)}</span>
+                </button>
+              </li>`).join('')}</ul>`
+          : '';
 
         return `<article draggable="${isBoard ? 'true' : 'false'}" data-id="${task.id}" class="task-card group flex items-start gap-3 rounded-xl border border-tf-border bg-tf-surface p-3 transition hover:shadow-tf-sm ${done ? 'opacity-65' : ''}">
           <button type="button" data-action="toggle" data-id="${task.id}" aria-label="Toggle task completion" class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition ${done ? 'border-tf-success bg-tf-success text-white' : 'border-tf-border hover:border-tf-accent'}">
@@ -1236,7 +1293,8 @@
               <h3 class="text-sm font-medium leading-snug ${done ? 'line-through text-tf-faint' : ''}">${escapeHtml(task.title)}</h3>
               ${priorityBadge(task.priority)}
             </div>
-            ${task.notes ? `<p class="mt-0.5 text-xs text-tf-muted line-clamp-1">${escapeHtml(task.notes)}</p>` : ''}
+            ${task.notes ? renderNotesHtml(task.notes) : ''}
+            ${subtasksHtml}
             <div class="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-tf-muted">
               <span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full" style="background:${proj.color}"></span>${escapeHtml(proj.name)}</span>
               ${task.dueDate ? `<span class="inline-flex items-center gap-1 ${over ? 'font-semibold text-tf-error' : ''}"><i data-lucide="calendar" class="h-3 w-3"></i>${task.dueDate === todayStr() ? 'Today' : task.dueDate}${over ? ' (Overdue)' : ''}</span>` : ''}
@@ -1321,9 +1379,6 @@
             const task = state.tasks.find(t => t.id === droppedId);
             if (task && task.status !== col.dataset.status) {
               task.status = col.dataset.status;
-              if (task.status === 'done' && typeof confetti === 'function') {
-                confetti({ particleCount: 28, spread: 50, origin: { y: 0.7 } });
-              }
               saveState();
               renderAll();
             }
@@ -1556,11 +1611,16 @@
 
         if (action === 'toggle') {
           task.status = task.status === 'done' ? 'todo' : 'done';
-          if (task.status === 'done' && task.priority === 'high' && typeof confetti === 'function') {
-            confetti({ particleCount: 36, spread: 60, origin: { y: 0.7 } });
-          }
           saveState();
           renderAll();
+        } else if (action === 'toggle-sub') {
+          e.stopPropagation();
+          const sub = (task.subtasks || []).find(s => s.id === btn.dataset.subId);
+          if (sub) {
+            sub.done = !sub.done;
+            saveState();
+            renderAll();
+          }
         } else if (action === 'edit') {
           openTaskModal(id);
         } else if (action === 'focus') {
@@ -1695,6 +1755,7 @@
         task.dueDate = document.getElementById('edit-due').value;
         task.tags = document.getElementById('edit-tags').value.split(',').map(s => s.trim()).filter(Boolean);
         task.subtasks = editingSubtasks;
+        promoteNoteBulletsToSubtasks(task);
         saveState();
         closeTaskModal();
         renderAll();
